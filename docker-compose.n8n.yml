@@ -1,0 +1,25 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - '5678:5678'
+    environment:
+      - TZ=UTC
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=UTC
+      # Used by imported workflows via $env.*
+      - ORCHESTRATOR_URL=http://host.docker.internal:8787
+      - ORCHESTRATOR_WEBHOOK_SECRET=change_me_to_a_long_random_string
+      - SLACK_SALES_CHANNEL=#sales
+      - CLOSED_DEALS_SHEET_ID=REPLACE_WITH_GOOGLE_SHEET_ID
+      - CLOSED_DEALS_SHEET_TAB=Closed Deals
+      - WEEKLY_REPORT_TO=you@company.com
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:

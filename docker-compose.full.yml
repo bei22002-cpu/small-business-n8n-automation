@@ -1,0 +1,59 @@
+services:
+  orchestrator:
+    build:
+      context: ./node-orchestrator
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      - PORT=8787
+      - NODE_ENV=production
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - ORCHESTRATOR_WEBHOOK_SECRET=${ORCHESTRATOR_WEBHOOK_SECRET}
+      - HUBSPOT_PRIVATE_APP_TOKEN=${HUBSPOT_PRIVATE_APP_TOKEN}
+      - DASHBOARD_ORIGINS=http://localhost:3000
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard-server/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - ORCHESTRATOR_URL=http://orchestrator:8787
+      - ORCHESTRATOR_WEBHOOK_SECRET=${ORCHESTRATOR_WEBHOOK_SECRET}
+      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD}
+    depends_on:
+      - orchestrator
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - TZ=UTC
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=UTC
+      - ORCHESTRATOR_URL=http://orchestrator:8787
+      - ORCHESTRATOR_WEBHOOK_SECRET=${ORCHESTRATOR_WEBHOOK_SECRET}
+      - SLACK_SALES_CHANNEL=${SLACK_SALES_CHANNEL}
+      - CLOSED_DEALS_SHEET_ID=${CLOSED_DEALS_SHEET_ID}
+      - CLOSED_DEALS_SHEET_TAB=${CLOSED_DEALS_SHEET_TAB}
+      - WEEKLY_REPORT_TO=${WEEKLY_REPORT_TO}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - orchestrator
+
+volumes:
+  n8n_data:
+

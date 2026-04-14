@@ -1,0 +1,323 @@
+{
+  "name": "SB | 03 Deal closed → tag + Google Sheet row",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hubspot-deal-closed",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000001",
+      "name": "WH | Deal closed webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-900, 0],
+      "webhookId": "sb-hubspot-deal-closed"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "hubspot_deal_id",
+              "value": "={{$json.body?.hubspot_deal_id || $json.hubspot_deal_id || $json.objectId || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "hubspot_contact_id",
+              "value": "={{$json.body?.hubspot_contact_id || $json.hubspot_contact_id || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "deal_name",
+              "value": "={{$json.body?.deal_name || $json.deal_name || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "amount",
+              "value": "={{$json.body?.amount ?? $json.amount ?? null}}",
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "tag_applied",
+              "value": "={{$json.body?.tag_applied || $json.tag_applied || 'customer'}}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "closed_at",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000002",
+      "name": "Set | Normalize deal payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-660, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORCHESTRATOR_URL}}/webhooks/hubspot/deal-closed",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Orchestrator-Secret",
+              "value": "={{$env.ORCHESTRATOR_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  hubspot_deal_id: $json.hubspot_deal_id,\n  hubspot_contact_id: $json.hubspot_contact_id,\n  deal_name: $json.deal_name,\n  amount: $json.amount,\n  tag_applied: $json.tag_applied,\n  raw: $json\n} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000003",
+      "name": "HTTP | Log deal close (Supabase)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-420, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORCHESTRATOR_URL}}/internal/hubspot/tag-contact",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Orchestrator-Secret",
+              "value": "={{$env.ORCHESTRATOR_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  hubspot_contact_id: $('Set | Normalize deal payload').item.json.hubspot_contact_id,\n  tag_name: $('Set | Normalize deal payload').item.json.tag_applied\n} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000004",
+      "name": "HTTP | Tag contact (HubSpot via orchestrator)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-180, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": "={{ $env.CLOSED_DEALS_SHEET_ID }}",
+        "sheetName": "={{ $env.CLOSED_DEALS_SHEET_TAB || 'Closed Deals' }}",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "closed_at": "={{ $('Set | Normalize deal payload').item.json.closed_at }}",
+            "hubspot_deal_id": "={{ $('Set | Normalize deal payload').item.json.hubspot_deal_id }}",
+            "hubspot_contact_id": "={{ $('Set | Normalize deal payload').item.json.hubspot_contact_id }}",
+            "deal_name": "={{ $('Set | Normalize deal payload').item.json.deal_name }}",
+            "amount": "={{ $('Set | Normalize deal payload').item.json.amount }}",
+            "tag_applied": "={{ $('Set | Normalize deal payload').item.json.tag_applied }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000005",
+      "name": "Google Sheets | Append dashboard row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [60, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channel": "={{ $env.SLACK_SALES_CHANNEL || '#sales' }}",
+        "text": "={{ '*Deal closed*\\n• Deal: ' + ($('Set | Normalize deal payload').item.json.deal_name || '—') + '\\n• Amount: ' + String($('Set | Normalize deal payload').item.json.amount ?? '—') + '\\n• HubSpot deal ID: ' + String($('Set | Normalize deal payload').item.json.hubspot_deal_id || '—') + '\\n• Logged to Google Sheet + Supabase' }}",
+        "otherOptions": {}
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000006",
+      "name": "Slack | Deal closed ping",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [300, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORCHESTRATOR_URL}}/webhooks/n8n/node-error",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Orchestrator-Secret",
+              "value": "={{$env.ORCHESTRATOR_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  workflow: $workflow.name,\n  node: $json?.node?.name || 'unknown-node',\n  message: $json?.error?.message || $json?.message || 'node-error-output',\n  details: { item: $json }\n} }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000030",
+      "name": "HTTP | Log node error (branch)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-420, 220]
+    },
+    {
+      "parameters": {
+        "content": "## Deal closed\n- HubSpot workflow should POST JSON with at least `hubspot_deal_id`.\n- Set n8n env `CLOSED_DEALS_SHEET_ID` to the spreadsheet document ID.\n- Optional: `CLOSED_DEALS_SHEET_TAB` (defaults to `Closed Deals`). Ensure header row matches mapped columns.\n- Tagging uses `HUBSPOT_PRIVATE_APP_TOKEN` on the orchestrator (maps to `hs_lead_status` by default).\n",
+        "height": 280,
+        "width": 560
+      },
+      "id": "d1b2c3d4-3000-4000-8000-000000000099",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-980, -220]
+    }
+  ],
+  "connections": {
+    "WH | Deal closed webhook": {
+      "main": [
+        [
+          {
+            "node": "Set | Normalize deal payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set | Normalize deal payload": {
+      "main": [
+        [
+          {
+            "node": "HTTP | Log deal close (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP | Log node error (branch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP | Log deal close (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "HTTP | Tag contact (HubSpot via orchestrator)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP | Log node error (branch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP | Tag contact (HubSpot via orchestrator)": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets | Append dashboard row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP | Log node error (branch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets | Append dashboard row": {
+      "main": [
+        [
+          {
+            "node": "Slack | Deal closed ping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP | Log node error (branch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack | Deal closed ping": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP | Log node error (branch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "small-business"
+    }
+  ],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

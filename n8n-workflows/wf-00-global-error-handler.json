@@ -1,0 +1,170 @@
+{
+  "name": "SB | 00 Global error handler (assign in Settings)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [-200, 0]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "as1",
+              "name": "workflow",
+              "value": "={{$workflow.name}}",
+              "type": "string"
+            },
+            {
+              "id": "as2",
+              "name": "node",
+              "value": "={{$json.node?.name || $json.nodeName || 'unknown'}}",
+              "type": "string"
+            },
+            {
+              "id": "as3",
+              "name": "message",
+              "value": "={{$json.error?.message || $json.message || 'n8n execution error'}}",
+              "type": "string"
+            },
+            {
+              "id": "as4",
+              "name": "details",
+              "value": "={{$json}}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0000-4000-8000-000000000002",
+      "name": "Shape payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [40, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORCHESTRATOR_URL}}/webhooks/n8n/node-error",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Orchestrator-Secret",
+              "value": "={{$env.ORCHESTRATOR_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  workflow: $json.workflow,\n  node: $json.node,\n  message: $json.message,\n  details: $json.details\n} }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1b2c3d4-0000-4000-8000-000000000003",
+      "name": "Log error to Supabase (orchestrator)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ORCHESTRATOR_URL}}/webhooks/n8n/node-error",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Orchestrator-Secret",
+              "value": "={{$env.ORCHESTRATOR_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  workflow: $workflow.name,\n  node: 'Shape payload',\n  message: $json.error?.message || 'set-node-failed',\n  details: { stage: 'error-handler-shape', raw: $json }\n} }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1b2c3d4-0000-4000-8000-000000000004",
+      "name": "Fallback log (shape failed)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 180],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Global error workflow\n1. Import this workflow first.\n2. Open each SB workflow → Settings → **Error workflow** → pick this workflow.\n3. Ensure n8n env vars `ORCHESTRATOR_URL` and `ORCHESTRATOR_WEBHOOK_SECRET` are set.\n",
+        "height": 260,
+        "width": 420
+      },
+      "id": "a1b2c3d4-0000-4000-8000-000000000099",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-520, -120]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Shape payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape payload": {
+      "main": [
+        [
+          {
+            "node": "Log error to Supabase (orchestrator)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback log (shape failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "small-business"
+    }
+  ],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
