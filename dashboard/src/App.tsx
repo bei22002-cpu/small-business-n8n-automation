@@ -1,3 +1,4 @@
+// Copyright (c) 2026 John Beimfohr. All rights reserved.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type StatsResponse = {
