@@ -1,3 +1,4 @@
+// Copyright (c) 2026 John Beimfohr. All rights reserved.
 const crypto = require('crypto');
 
 function timingSafeEqualString(a, b) {

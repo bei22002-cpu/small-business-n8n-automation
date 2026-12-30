@@ -1,3 +1,4 @@
+// Copyright (c) 2026 John Beimfohr. All rights reserved.
 const { createClient } = require('@supabase/supabase-js');
 
 function createSupabase() {
